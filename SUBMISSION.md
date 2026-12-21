@@ -2,6 +2,7 @@
 
 **Track:** Shielded Labs x NoirWallet ($10,000)
 **Builder:** Terrakin (`@Terrakin99` GitHub, `@Terrakin9` X)
+**GitHub Repo:** https://github.com/Terrakin99/zecfuel-vault
 **Live App:** https://zecfuel-vault.pages.dev
 
 ## Tagline
