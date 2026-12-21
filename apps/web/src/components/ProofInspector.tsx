@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ethers } from 'ethers';
 import {
   BSC_TESTNET_EXPLORER,
@@ -27,6 +27,12 @@ export function ProofInspector() {
   const [loading, setLoading] = useState<boolean>(false);
   const [result, setResult] = useState<InspectionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
+
+  useEffect(() => {
+    if (LIVE_PROOF_RECORD.status === 'settled_live' && LIVE_PROOF_RECORD.bscGasTxHash) {
+      void inspectTransaction(LIVE_PROOF_RECORD.bscGasTxHash);
+    }
+  }, []);
 
   async function inspectTransaction(targetHash: string) {
     const clean = targetHash.trim();
@@ -174,7 +180,15 @@ export function ProofInspector() {
         <div>
           <div className="kv-row">
             <span className="kv-key">Vault contract</span>
-            <span className="kv-val mono">{result.vaultAddress}</span>
+            <span className="kv-val mono">
+              <a
+                href={`${BSC_TESTNET_EXPLORER}/address/${result.vaultAddress}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {result.vaultAddress}
+              </a>
+            </span>
           </div>
           <div className="kv-row">
             <span className="kv-key">Settlement event</span>
@@ -196,7 +210,15 @@ export function ProofInspector() {
           </div>
           <div className="kv-row">
             <span className="kv-key">Recipient address</span>
-            <span className="kv-val mono">{result.recipient}</span>
+            <span className="kv-val mono">
+              <a
+                href={`${BSC_TESTNET_EXPLORER}/address/${result.recipient}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {result.recipient}
+              </a>
+            </span>
           </div>
           <div className="kv-row">
             <span className="kv-key">Settlement payout</span>
