@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-21T16:22:00+07:00	phase-0	Use pure-JS solc + ethers + @ethereumjs/vm (target paris)	No Foundry/MSVC on Windows Node 26	User env check	pending-smoke
+2026-12-21T16:22:00+07:00	phase-0	Premise check flagged NU8/deadline/watchtowers; proceed with Valar+testnet.zec.rocks and 2-of-3 quorum	User explicitly verified NU8 Valar faucet + NoirWallet v2.3.0 in Day-0 smoke test	second_opinion.py	logged
+2026-12-21T09:35:00+07:00	phase-2	Fixed all 2 MAJOR + 7 MINOR QA findings (gasDrip 0.1x UI sync, live isConnected getter, single-claim settledZcashTxids, verify-receipt chainId/--rpc, relayer dedup)	Autopilot Round 1 Red-Team	pending-round-2

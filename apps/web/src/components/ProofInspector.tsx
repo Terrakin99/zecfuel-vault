@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { ethers } from 'ethers';
+import {
+  BSC_TESTNET_EXPLORER,
+  BSC_TESTNET_RPC,
+  LIVE_PROOF_RECORD,
+  ZCASH_NU8_EXPLORER,
+} from '../data/liveProofs';
+import { ZECFUEL_VAULT_ABI, ZEC_USD_ABI } from '../contracts/vaultAbi';
+
+interface InspectionResult {
+  txHash: string;
+  vaultAddress: string;
+  eventName: string;
+  zcashTxid: string;
+  nullifier: string;
+  nullifierSettledOnChain: boolean;
+  recipient: string;
+  signerCount: number;
+  payoutFormatted: string;
+  recipientBnb: string;
+  recipientZusd: string;
+}
+
+export function ProofInspector() {
+  const [txHashInput, setTxHashInput] = useState<string>(LIVE_PROOF_RECORD.bscGasTxHash);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [result, setResult] = useState<InspectionResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string>('');
+
+  async function inspectTransaction(targetHash: string) {
+    const clean = targetHash.trim();
+    setErrorMsg('');
+    setResult(null);
+    if (!/^0x[0-9a-fA-F]{64}$/.test(clean)) {
+      setErrorMsg('Enter a valid 66-character BSC Testnet transaction hash.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const provider = new ethers.JsonRpcProvider(BSC_TESTNET_RPC, 97);
+      const receipt = await provider.getTransactionReceipt(clean);
+      if (!receipt) {
+        throw new Error('Transaction not found on BSC Testnet RPC.');
+      }
+      if (receipt.status !== 1) {
+        throw new Error('Transaction reverted on-chain.');
+      }
+      if (!receipt.to) {
+        throw new Error('Transaction has no target contract.');
+      }
+
+      const code = await provider.getCode(receipt.to);
+      if (!code || code === '0x') {
+        throw new Error('Target address has no deployed bytecode.');
+      }
+
+      const iface = new ethers.Interface(ZECFUEL_VAULT_ABI);
+      let matched: ethers.LogDescription | null = null;
+      for (const log of receipt.logs) {
+        if (log.address.toLowerCase() !== receipt.to.toLowerCase()) continue;
+        try {
+          const parsed = iface.parseLog({ topics: log.topics, data: log.data });
+          if (parsed && (parsed.name === 'GasRefueled' || parsed.name === 'CreditLineOpened')) {
+            matched = parsed;
+            break;
+          }
+        } catch {
+          // Ignore unrelated events
+        }
+      }
+
+      if (!matched) {
+        throw new Error('No ZecFuel settlement event found in receipt logs.');
+      }
+
+      const vault = new ethers.Contract(receipt.to, ZECFUEL_VAULT_ABI, provider);
+      const nullifier = String(matched.args.nullifier);
+      const signerCount = Number(matched.args.signerCount);
+      if (signerCount < 2) {
+        throw new Error(`Quorum check failed: signerCount=${signerCount} < 2`);
+      }
+      const isSettled = Boolean(await vault.settledNullifiers(nullifier));
+      if (!isSettled) {
+        throw new Error(`Nullifier ${nullifier} is not marked settled on-chain`);
+      }
+      const recipient = String(matched.args.recipient);
+      const zUsdAddress = String(await vault.zUSD());
+      const zUsd = new ethers.Contract(zUsdAddress, ZEC_USD_ABI, provider);
+
+      const [bnbBal, zUsdBal] = await Promise.all([
+        provider.getBalance(recipient),
+        zUsd.balanceOf(recipient),
+      ]);
+
+      const rawPayout =
+        matched.name === 'GasRefueled' ? matched.args.gasWei : matched.args.mintedZusd;
+      const unit = matched.name === 'GasRefueled' ? 'tBNB' : 'zUSD';
+
+      setResult({
+        txHash: clean,
+        vaultAddress: receipt.to,
+        eventName: matched.name,
+        zcashTxid: String(matched.args.zcashTxid),
+        nullifier,
+        nullifierSettledOnChain: isSettled,
+        recipient,
+        signerCount,
+        payoutFormatted: `${ethers.formatEther(rawPayout)} ${unit}`,
+        recipientBnb: ethers.formatEther(bnbBal),
+        recipientZusd: ethers.formatEther(zUsdBal),
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'RPC inspection failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="panel panel-stack">
+      <h2>Live Proof Inspector</h2>
+      <p>
+        Verify any ZecFuel settlement directly against BSC Testnet RPC: bytecode check, 2-of-3
+        quorum signer count, immutable nullifier state, and recipient balance.
+      </p>
+
+      {LIVE_PROOF_RECORD.status === 'pending_funding_checkpoint' ? (
+        <div className="notice notice-accent">{LIVE_PROOF_RECORD.note}</div>
+      ) : (
+        <div className="notice notice-verified">
+          Pre-loaded live settlement:{' '}
+          <a
+            href={`${ZCASH_NU8_EXPLORER}/tx/${LIVE_PROOF_RECORD.zcashTxid}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Zcash NU8 Tx
+          </a>{' '}
+          and{' '}
+          <a
+            href={`${BSC_TESTNET_EXPLORER}/tx/${LIVE_PROOF_RECORD.bscGasTxHash}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            BscScan Testnet Tx
+          </a>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <input
+          className="input mono"
+          style={{ flex: '1 1 360px' }}
+          placeholder="0x... BSC Testnet settlement tx hash"
+          value={txHashInput}
+          onChange={(e) => setTxHashInput(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={loading}
+          onClick={() => inspectTransaction(txHashInput)}
+        >
+          {loading ? 'Querying RPC...' : 'Verify On-Chain Proof'}
+        </button>
+      </div>
+
+      {errorMsg && <div className="notice notice-danger">{errorMsg}</div>}
+
+      {result && (
+        <div>
+          <div className="kv-row">
+            <span className="kv-key">Vault contract</span>
+            <span className="kv-val mono">{result.vaultAddress}</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Settlement event</span>
+            <span className="kv-val">{result.eventName}</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Watchtower quorum count</span>
+            <span className="kv-val">{result.signerCount} of 3 verified</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Immutable nullifier recorded</span>
+            <span className="kv-val">
+              {result.nullifierSettledOnChain ? 'True (replay blocked)' : 'False'}
+            </span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Zcash NU8 txid</span>
+            <span className="kv-val mono">{result.zcashTxid}</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Recipient address</span>
+            <span className="kv-val mono">{result.recipient}</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Settlement payout</span>
+            <span className="kv-val">{result.payoutFormatted}</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Current recipient balances</span>
+            <span className="kv-val">
+              {result.recipientBnb} tBNB / {result.recipientZusd} zUSD
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="divider" />
+      <div>
+        <span className="field-label">Judge CLI command</span>
+        <div className="notice mono">
+          node scripts/verify-receipt.mjs &lt;zcashTxid&gt; &lt;bscTxHash&gt;
+        </div>
+      </div>
+    </div>
+  );
+}

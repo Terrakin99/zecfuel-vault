@@ -1,0 +1,14 @@
+{
+  "network": "bsc-testnet",
+  "chainId": 97,
+  "rpcUrl": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "vaultAddress": "0xdF776Ba54702C630a0D5Ef2d243Bf7D2C449d9c6",
+  "zUsdAddress": "0x989a630F70a91636e8c6FA7D53ef47bAC8fD18FF",
+  "deployTxHash": "0xe9a01dcd720fae79b8fb94fd912f1562b7c75724dacbb77e0a5d1cf8a358ce2e",
+  "watchtowers": [
+    "0x0f0e1C0e4dec9657C378d64992cB6BD7C11421d7",
+    "0x62210442fbD998EecD6307c302F1725fE4fCef6f",
+    "0x8BA537eF58D6E83dF6ceA13a492DD32D8Ed81A55"
+  ],
+  "deployedAt": "2026-12-21T10:10:24.564Z"
+}

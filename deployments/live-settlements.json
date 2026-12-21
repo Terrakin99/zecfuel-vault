@@ -1,0 +1,13 @@
+{
+  "network": "bsc-testnet",
+  "chainId": 97,
+  "vaultAddress": "0xdF776Ba54702C630a0D5Ef2d243Bf7D2C449d9c6",
+  "zUsdAddress": "0x989a630F70a91636e8c6FA7D53ef47bAC8fD18FF",
+  "zcashTxid": "0x454e1ca986611084b1d75ac91d7a0a209d9d4b0146d5955c9e05a744434bf8f0",
+  "bscGasTxHash": "0x2ad7bbad5515436da63bbaf9ac612eaeb76535137b4f492d09b07ce1b5a46db8",
+  "recipientAddress": "0xcdABbdC8f981B04F5cd8ff0D0AE23f6E8d1E5267",
+  "recipientPreTxCount": 0,
+  "recipientPostTxCount": 0,
+  "recipientPostBalanceTbnb": "0.005",
+  "settledAt": "2026-12-21T10:10:42.593Z"
+}
