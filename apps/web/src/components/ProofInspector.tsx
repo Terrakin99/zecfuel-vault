@@ -137,24 +137,73 @@ export function ProofInspector() {
         <div className="notice notice-accent">{LIVE_PROOF_RECORD.note}</div>
       ) : (
         <div className="notice notice-verified">
-          Pre-loaded live settlement:{' '}
+          Live NU8 + BSC Testnet settlements:{' '}
           <a
             href={`${ZCASH_NU8_EXPLORER}/tx/${LIVE_PROOF_RECORD.zcashTxid}`}
             target="_blank"
             rel="noreferrer"
           >
-            Zcash NU8 Tx
-          </a>{' '}
-          and{' '}
+            Zcash NU8 Tx 1
+          </a>
+          {' | '}
           <a
             href={`${BSC_TESTNET_EXPLORER}/tx/${LIVE_PROOF_RECORD.bscGasTxHash}`}
             target="_blank"
             rel="noreferrer"
           >
-            BscScan Testnet Tx
+            Mode 0 Gas Refuel Tx
+          </a>
+          {' | '}
+          <a
+            href={`${ZCASH_NU8_EXPLORER}/tx/${LIVE_PROOF_RECORD.creditZcashTxid}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Zcash NU8 Tx 2
+          </a>
+          {' | '}
+          <a
+            href={`${BSC_TESTNET_EXPLORER}/tx/${LIVE_PROOF_RECORD.bscCreditTxHash}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Mode 1 zUSD Credit Tx
+          </a>
+          {' | '}
+          <a
+            href={`${BSC_TESTNET_EXPLORER}/tx/${LIVE_PROOF_RECORD.bscRepayTxHash}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Repay &amp; Release Tx
           </a>
         </div>
       )}
+
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={loading}
+          onClick={() => {
+            setTxHashInput(LIVE_PROOF_RECORD.bscGasTxHash);
+            void inspectTransaction(LIVE_PROOF_RECORD.bscGasTxHash);
+          }}
+        >
+          Load Mode 0: Gas Refuel (0.005 tBNB)
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={loading || !LIVE_PROOF_RECORD.bscCreditTxHash}
+          onClick={() => {
+            setTxHashInput(LIVE_PROOF_RECORD.bscCreditTxHash);
+            void inspectTransaction(LIVE_PROOF_RECORD.bscCreditTxHash);
+          }}
+        >
+          Load Mode 1: zUSD Credit Line
+        </button>
+      </div>
 
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
         <input

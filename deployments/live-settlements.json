@@ -9,5 +9,12 @@
   "recipientPreTxCount": 0,
   "recipientPostTxCount": 0,
   "recipientPostBalanceTbnb": "0.005",
-  "settledAt": "2026-12-21T10:10:42.593Z"
+  "settledAt": "2026-12-21T10:10:42.593Z",
+  "creditZcashTxid": "0x380da67d371ebf9d6b218a487bfc0e0a125d0baff2f5244089226cda501e5ed5",
+  "bscCreditTxHash": "0x648f64c7748a5607403d3ef8c14310d5eb9218795b38fc70d45c22d6cf439231",
+  "bscRepayTxHash": "0x8965d58aafba31747e188cc80f0bcf4bda6bd0debd4bd1e84e85867692e0f18e",
+  "creditRecipient": "0xB0a0b68dB20f2f94d277B8de87a1F6461A11363B",
+  "mintedZusd": "0.504",
+  "repaidZusd": "0.252",
+  "creditSettledAt": "2026-12-22T15:33:38.034Z"
 }

@@ -15,8 +15,10 @@ export interface LiveProofRecord {
   vaultAddress: string;
   zUsdAddress: string;
   zcashTxid: string;
+  creditZcashTxid: string;
   bscGasTxHash: string;
   bscCreditTxHash: string;
+  bscRepayTxHash: string;
   recipientAddress: string;
   note: string;
 }
@@ -28,8 +30,10 @@ export const LIVE_PROOF_RECORD: LiveProofRecord = {
   vaultAddress: '0xdF776Ba54702C630a0D5Ef2d243Bf7D2C449d9c6',
   zUsdAddress: '0x989a630F70a91636e8c6FA7D53ef47bAC8fD18FF',
   zcashTxid: '454e1ca986611084b1d75ac91d7a0a209d9d4b0146d5955c9e05a744434bf8f0',
+  creditZcashTxid: '380da67d371ebf9d6b218a487bfc0e0a125d0baff2f5244089226cda501e5ed5',
   bscGasTxHash: '0x2ad7bbad5515436da63bbaf9ac612eaeb76535137b4f492d09b07ce1b5a46db8',
-  bscCreditTxHash: '',
+  bscCreditTxHash: '0x648f64c7748a5607403d3ef8c14310d5eb9218795b38fc70d45c22d6cf439231',
+  bscRepayTxHash: '0x8965d58aafba31747e188cc80f0bcf4bda6bd0debd4bd1e84e85867692e0f18e',
   recipientAddress: '0xcdABbdC8f981B04F5cd8ff0D0AE23f6E8d1E5267',
-  note: 'Live NU8 TAZ deposit (0.125 TAZ Valar faucet) settled via 2-of-3 EIP-712 watchtower quorum into 0.005 tBNB on a zero-history BSC Testnet wallet (txCount: 0).',
+  note: 'Both Mode 0 Gas Refuel (0.005 tBNB to txCount 0) and Mode 1 zUSD Credit Line (0.504 zUSD minted, 0.252 zUSD repaid with CollateralReleaseRequested) are settled live via 2-of-3 EIP-712 watchtower quorum on BSC Testnet.',
 };
