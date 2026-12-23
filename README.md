@@ -1,8 +1,15 @@
 # ZecFuel Vault
 
-ZecFuel Vault lets users send shielded ZEC (NU8 testnet TAZ) via Noir Wallet v2.3.0 to privately fund a brand-new, zero-history BNB Smart Chain wallet with `tBNB` gas or open a ZEC-backed `zUSD` credit line on BSC Testnet (Chain ID 97).
+**2-of-3 EIP-712 Watchtower Quorum `ZecFuelCreditVault` + 60% LTV `zUSD` Credit Line & Zero-History `tBNB` Gas Refuel.**
 
-Built for the HackQuest BNB Privacy Hackathon (Shielded Labs x NoirWallet track).
+ZecFuel Vault lets users send shielded ZEC (NU8 testnet TAZ) via Noir Wallet v2.3.0 (`fundingSource: 'shielded'`, `signingMode: 'derived'`) to privately fund a brand-new, zero-history (`txCount: 0`) BNB Smart Chain wallet with `tBNB` gas or open a ZEC-backed `zUSD` credit line on BSC Testnet (Chain ID 97), without CEX KYC withdrawal trails or single-party HTLC relays.
+
+Built for the **HackQuest BNB Privacy Hackathon** (Shielded Labs x NoirWallet track).
+
+- **Live Web App:** https://zecfuel-vault.pages.dev
+- **HackQuest Submission:** https://www.hackquest.io/projects/ZecFuel-Vault
+- **X Announcement:** https://x.com/Terrakin9/status/2134957699716776074
+- **Live BSC Testnet Vault (`Chain ID 97`):** `0xdF776Ba54702C630a0D5Ef2d243Bf7D2C449d9c6`
 
 ## What It Ships
 
