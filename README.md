@@ -7,9 +7,12 @@ ZecFuel Vault lets users send shielded ZEC (NU8 testnet TAZ) via Noir Wallet v2.
 Built for the **HackQuest BNB Privacy Hackathon** (Shielded Labs x NoirWallet track).
 
 - **Live Web App:** https://zecfuel-vault.pages.dev
+- **Demo Video (YouTube):** https://youtu.be/JfzUQZySAvw
 - **HackQuest Submission:** https://www.hackquest.io/projects/ZecFuel-Vault
 - **X Announcement:** https://x.com/Terrakin9/status/2134957699716776074
 - **Live BSC Testnet Vault (`Chain ID 97`):** `0xdF776Ba54702C630a0D5Ef2d243Bf7D2C449d9c6`
+
+[![Watch the ZecFuel Vault Demo](https://img.youtube.com/vi/JfzUQZySAvw/hqdefault.jpg)](https://youtu.be/JfzUQZySAvw)
 
 ## What It Ships
 

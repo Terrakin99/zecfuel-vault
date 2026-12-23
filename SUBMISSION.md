@@ -4,6 +4,7 @@
 **Builder:** Terrakin (`@Terrakin99` GitHub, `@Terrakin9` X)
 **GitHub Repo:** https://github.com/Terrakin99/zecfuel-vault
 **Live App:** https://zecfuel-vault.pages.dev
+**Demo Video (YouTube):** https://youtu.be/JfzUQZySAvw
 **HackQuest Project:** https://www.hackquest.io/projects/ZecFuel-Vault
 **X Announcement:** https://x.com/Terrakin9/status/2134957699716776074
 
