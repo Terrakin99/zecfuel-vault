@@ -1,6 +1,6 @@
 export const BSC_TESTNET_RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 export const BSC_TESTNET_EXPLORER = 'https://testnet.bscscan.com';
-export const ZCASH_NU8_EXPLORER = 'https://testnet.zcashblockexplorer.com';
+export const ZCASH_NU8_EXPLORER = 'https://testnet.zecblock.com';
 export const NU8_LIGHTWALLETD = 'testnet.zec.rocks:443';
 export const VALAR_FAUCET_URL = 'https://faucet.testnet.valargroup.dev';
 

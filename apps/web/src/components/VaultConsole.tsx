@@ -1,14 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ethers } from 'ethers';
 import {
   BSC_TESTNET_RPC,
+  LIVE_PROOF_RECORD,
   NU8_LIGHTWALLETD,
   VALAR_FAUCET_URL,
   VAULT_SHIELDED_TAZ_ADDRESS,
 } from '../data/liveProofs';
+import { ZECFUEL_VAULT_ABI, ZEC_USD_ABI } from '../contracts/vaultAbi';
 import { createNoirAdapter } from '../lib/noirRhea';
 
 type VaultMode = 'gas' | 'credit';
+
+interface LiveVaultTelemetry {
+  zecPriceUsd: number;
+  vaultBnb: string;
+  zUsdSupply: string;
+  epochGasRemaining: string;
+  releaseCount: number;
+  paused: boolean;
+  source: 'rpc' | 'fallback';
+}
+
+interface VaultConsoleProps {
+  onOpenProofs?: () => void;
+}
 
 interface FreshWalletState {
   address: string;
@@ -19,12 +35,62 @@ interface FreshWalletState {
   rpcError: string | null;
 }
 
-export function VaultConsole() {
+export function VaultConsole({ onOpenProofs }: VaultConsoleProps) {
   const [mode, setMode] = useState<VaultMode>('gas');
   const [amountTaz, setAmountTaz] = useState<string>('0.05');
   const ltvPercent = 60;
   const [freshWallet, setFreshWallet] = useState<FreshWalletState | null>(null);
   const [showKey, setShowKey] = useState<boolean>(false);
+  const [telemetry, setTelemetry] = useState<LiveVaultTelemetry>({
+    zecPriceUsd: 42,
+    vaultBnb: '...',
+    zUsdSupply: '...',
+    epochGasRemaining: '...',
+    releaseCount: 0,
+    paused: false,
+    source: 'fallback',
+  });
+
+  useEffect(() => {
+    let active = true;
+    async function loadVaultTelemetry() {
+      try {
+        const provider = new ethers.JsonRpcProvider(BSC_TESTNET_RPC, 97);
+        const vault = new ethers.Contract(LIVE_PROOF_RECORD.vaultAddress, ZECFUEL_VAULT_ABI, provider);
+        const zUsd = new ethers.Contract(LIVE_PROOF_RECORD.zUsdAddress, ZEC_USD_ABI, provider);
+        const [price8, vaultBal, totalSupply, gasCap, epochDur, relCount, isPaused] =
+          await Promise.all([
+            vault.zecPriceUsd8(),
+            provider.getBalance(LIVE_PROOF_RECORD.vaultAddress),
+            zUsd.totalSupply(),
+            vault.epochGasCap(),
+            vault.EPOCH_DURATION(),
+            vault.releaseCounter(),
+            vault.paused(),
+          ]);
+        const currentEpoch = BigInt(Math.floor(Date.now() / 1000)) / BigInt(epochDur);
+        const spent = BigInt(await vault.epochGasSpent(currentEpoch));
+        const cap = BigInt(gasCap);
+        const remaining = cap > spent ? cap - spent : 0n;
+        if (!active) return;
+        setTelemetry({
+          zecPriceUsd: Number(price8) / 1e8,
+          vaultBnb: `${Number(ethers.formatEther(vaultBal)).toFixed(4)} tBNB`,
+          zUsdSupply: `${Number(ethers.formatEther(totalSupply)).toFixed(3)} zUSD`,
+          epochGasRemaining: `${Number(ethers.formatEther(remaining)).toFixed(4)} / ${Number(ethers.formatEther(cap)).toFixed(2)} tBNB`,
+          releaseCount: Number(relCount),
+          paused: Boolean(isPaused),
+          source: 'rpc',
+        });
+      } catch {
+        // Keep safe fallback if public testnet RPC throttles
+      }
+    }
+    void loadVaultTelemetry();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [noirStatus, setNoirStatus] = useState<string>('Not connected');
   const [shieldedBalance, setShieldedBalance] = useState<string>('0.0000');
@@ -41,7 +107,7 @@ export function VaultConsole() {
   const parsedTaz = Math.max(0, Number.parseFloat(amountTaz) || 0);
   // Contract gasDripWeiPerZat = 1 gwei/zat => 0.01 TAZ = 0.001 tBNB (0.1x), capped at 0.05 tBNB
   const estimatedGasBnb = Math.min(parsedTaz * 0.1, 0.05).toFixed(4);
-  const zecUsdPrice = 42;
+  const zecUsdPrice = telemetry.zecPriceUsd;
   const estimatedZusd = ((parsedTaz * zecUsdPrice * ltvPercent) / 100).toFixed(2);
   const healthFactor = ltvPercent > 0 ? ((75 / ltvPercent) * 1.0).toFixed(2) : '0.00';
 
@@ -227,8 +293,8 @@ export function VaultConsole() {
 
         {mode === 'credit' && (
           <div className="notice">
-            Fixed contract LTV: {ltvPercent}% of $42.00 reference ZEC price (75% liquidation
-            threshold, 1.25x initial health factor).
+            Fixed contract LTV: {ltvPercent}% of ${zecUsdPrice.toFixed(2)} on-chain reference ZEC
+            price (75% liquidation threshold, 1.25x initial health factor).
           </div>
         )}
 
@@ -295,6 +361,44 @@ export function VaultConsole() {
           >
             Send Shielded TAZ
           </button>
+          {onOpenProofs && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onOpenProofs}
+            >
+              No Noir Extension? Verify Live Proofs -&gt;
+            </button>
+          )}
+        </div>
+
+        <div className="divider" />
+
+        <div>
+          <span className="field-label">
+            Live BSC Testnet Vault State ({telemetry.source === 'rpc' ? 'RPC verified' : 'loading'})
+          </span>
+          <div className="kv-row">
+            <span className="kv-key">Vault status / releases</span>
+            <span className="kv-val">
+              {telemetry.paused ? 'Paused' : 'Active'} ({telemetry.releaseCount} release
+              {telemetry.releaseCount === 1 ? '' : 's'})
+            </span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">On-chain ZEC reference price</span>
+            <span className="kv-val">${telemetry.zecPriceUsd.toFixed(2)} USD</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Vault gas liquidity / zUSD supply</span>
+            <span className="kv-val">
+              {telemetry.vaultBnb} / {telemetry.zUsdSupply}
+            </span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-key">Hourly epoch gas cap remaining</span>
+            <span className="kv-val">{telemetry.epochGasRemaining}</span>
+          </div>
         </div>
 
         {errorMsg && <div className="notice notice-danger">{errorMsg}</div>}

@@ -53,7 +53,9 @@ export function App() {
           </div>
         </div>
 
-        {activeTab === 'console' && <VaultConsole />}
+        {activeTab === 'console' && (
+          <VaultConsole onOpenProofs={() => setActiveTab('proofs')} />
+        )}
         {activeTab === 'proofs' && <ProofInspector />}
         {activeTab === 'diff' && <PrivacyDiff />}
         {activeTab === 'mainnet' && <MainnetRheaTab />}

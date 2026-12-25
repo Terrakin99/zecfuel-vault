@@ -9,15 +9,20 @@ import {
 import { ZECFUEL_VAULT_ABI, ZEC_USD_ABI } from '../contracts/vaultAbi';
 
 interface InspectionResult {
+  kind: 'settlement' | 'repay';
   txHash: string;
   vaultAddress: string;
   eventName: string;
-  zcashTxid: string;
-  nullifier: string;
-  nullifierSettledOnChain: boolean;
+  zcashTxid?: string;
+  nullifier?: string;
+  nullifierSettledOnChain?: boolean;
   recipient: string;
-  signerCount: number;
+  signerCount?: number;
   payoutFormatted: string;
+  unlockedTazFormatted?: string;
+  releaseId?: string;
+  releaseAddressHash?: string;
+  positionHealthFormatted?: string;
   recipientBnb: string;
   recipientZusd: string;
 }
@@ -69,7 +74,12 @@ export function ProofInspector() {
         if (log.address.toLowerCase() !== receipt.to.toLowerCase()) continue;
         try {
           const parsed = iface.parseLog({ topics: log.topics, data: log.data });
-          if (parsed && (parsed.name === 'GasRefueled' || parsed.name === 'CreditLineOpened')) {
+          if (
+            parsed &&
+            (parsed.name === 'GasRefueled' ||
+              parsed.name === 'CreditLineOpened' ||
+              parsed.name === 'CollateralReleaseRequested')
+          ) {
             matched = parsed;
             break;
           }
@@ -79,10 +89,48 @@ export function ProofInspector() {
       }
 
       if (!matched) {
-        throw new Error('No ZecFuel settlement event found in receipt logs.');
+        throw new Error('No ZecFuel settlement or repayment event found in receipt logs.');
       }
 
       const vault = new ethers.Contract(receipt.to, ZECFUEL_VAULT_ABI, provider);
+      const zUsdAddress = String(await vault.zUSD());
+      const zUsd = new ethers.Contract(zUsdAddress, ZEC_USD_ABI, provider);
+
+      if (matched.name === 'CollateralReleaseRequested') {
+        const user = String(matched.args.user);
+        const repaidZusd = matched.args.repaidZusd as bigint;
+        const unlockedZat = matched.args.unlockedZat as bigint;
+        const releaseId = String(matched.args.releaseId);
+        const releaseAddressHash = String(matched.args.zcashReleaseAddressHash);
+
+        const [bnbBal, zUsdBal, pos] = await Promise.all([
+          provider.getBalance(user),
+          zUsd.balanceOf(user),
+          vault.getPosition(user),
+        ]);
+
+        const healthBps = Number(pos.healthFactorBps);
+        const healthLabel = pos.debtZusd === 0n
+          ? 'Debt cleared (0 zUSD remaining)'
+          : `${(healthBps / 10000).toFixed(2)}x (${pos.isHealthy ? 'Healthy' : 'At risk'})`;
+
+        setResult({
+          kind: 'repay',
+          txHash: clean,
+          vaultAddress: receipt.to,
+          eventName: matched.name,
+          recipient: user,
+          payoutFormatted: `${ethers.formatEther(repaidZusd)} zUSD burned`,
+          unlockedTazFormatted: `${(Number(unlockedZat) / 1e8).toFixed(4)} TAZ unlocked`,
+          releaseId: `#${releaseId}`,
+          releaseAddressHash,
+          positionHealthFormatted: healthLabel,
+          recipientBnb: ethers.formatEther(bnbBal),
+          recipientZusd: ethers.formatEther(zUsdBal),
+        });
+        return;
+      }
+
       const nullifier = String(matched.args.nullifier);
       const signerCount = Number(matched.args.signerCount);
       if (signerCount < 2) {
@@ -93,8 +141,6 @@ export function ProofInspector() {
         throw new Error(`Nullifier ${nullifier} is not marked settled on-chain`);
       }
       const recipient = String(matched.args.recipient);
-      const zUsdAddress = String(await vault.zUSD());
-      const zUsd = new ethers.Contract(zUsdAddress, ZEC_USD_ABI, provider);
 
       const [bnbBal, zUsdBal] = await Promise.all([
         provider.getBalance(recipient),
@@ -106,6 +152,7 @@ export function ProofInspector() {
       const unit = matched.name === 'GasRefueled' ? 'tBNB' : 'zUSD';
 
       setResult({
+        kind: 'settlement',
         txHash: clean,
         vaultAddress: receipt.to,
         eventName: matched.name,
@@ -129,8 +176,9 @@ export function ProofInspector() {
     <div className="panel panel-stack">
       <h2>Live Proof Inspector</h2>
       <p>
-        Verify any ZecFuel settlement directly against BSC Testnet RPC: bytecode check, 2-of-3
-        quorum signer count, immutable nullifier state, and recipient balance.
+        Verify any ZecFuel settlement or zUSD repayment directly against BSC Testnet RPC: bytecode
+        check, 2-of-3 quorum signer count, immutable nullifier state, collateral release status,
+        and live balances.
       </p>
 
       {LIVE_PROOF_RECORD.status === 'pending_funding_checkpoint' ? (
@@ -203,6 +251,17 @@ export function ProofInspector() {
         >
           Load Mode 1: zUSD Credit Line
         </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={loading || !LIVE_PROOF_RECORD.bscRepayTxHash}
+          onClick={() => {
+            setTxHashInput(LIVE_PROOF_RECORD.bscRepayTxHash);
+            void inspectTransaction(LIVE_PROOF_RECORD.bscRepayTxHash);
+          }}
+        >
+          Load Repay &amp; Release (0.252 zUSD)
+        </button>
       </div>
 
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -240,25 +299,50 @@ export function ProofInspector() {
             </span>
           </div>
           <div className="kv-row">
-            <span className="kv-key">Settlement event</span>
+            <span className="kv-key">On-chain event</span>
             <span className="kv-val">{result.eventName}</span>
           </div>
+          {result.kind === 'settlement' ? (
+            <>
+              <div className="kv-row">
+                <span className="kv-key">Watchtower quorum count</span>
+                <span className="kv-val">{result.signerCount} of 3 verified</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Immutable nullifier recorded</span>
+                <span className="kv-val">
+                  {result.nullifierSettledOnChain ? 'True (replay blocked)' : 'False'}
+                </span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Zcash NU8 txid</span>
+                <span className="kv-val mono">{result.zcashTxid}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="kv-row">
+                <span className="kv-key">Collateral release ID</span>
+                <span className="kv-val">{result.releaseId}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Shielded TAZ unlocked</span>
+                <span className="kv-val">{result.unlockedTazFormatted}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Post-repay position health</span>
+                <span className="kv-val">{result.positionHealthFormatted}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Zcash release address hash</span>
+                <span className="kv-val mono">{result.releaseAddressHash}</span>
+              </div>
+            </>
+          )}
           <div className="kv-row">
-            <span className="kv-key">Watchtower quorum count</span>
-            <span className="kv-val">{result.signerCount} of 3 verified</span>
-          </div>
-          <div className="kv-row">
-            <span className="kv-key">Immutable nullifier recorded</span>
-            <span className="kv-val">
-              {result.nullifierSettledOnChain ? 'True (replay blocked)' : 'False'}
+            <span className="kv-key">
+              {result.kind === 'settlement' ? 'Recipient address' : 'Borrower address'}
             </span>
-          </div>
-          <div className="kv-row">
-            <span className="kv-key">Zcash NU8 txid</span>
-            <span className="kv-val mono">{result.zcashTxid}</span>
-          </div>
-          <div className="kv-row">
-            <span className="kv-key">Recipient address</span>
             <span className="kv-val mono">
               <a
                 href={`${BSC_TESTNET_EXPLORER}/address/${result.recipient}`}
@@ -270,7 +354,9 @@ export function ProofInspector() {
             </span>
           </div>
           <div className="kv-row">
-            <span className="kv-key">Settlement payout</span>
+            <span className="kv-key">
+              {result.kind === 'settlement' ? 'Settlement payout' : 'Repaid & burned'}
+            </span>
             <span className="kv-val">{result.payoutFormatted}</span>
           </div>
           <div className="kv-row">
