@@ -11,8 +11,7 @@
     "test:contracts": "node --test test/vault.test.mjs",
     "test:verifier": "node --test test/verify-receipt.test.mjs",
     "build:web": "npm --workspace apps/web run build",
-    "check:frontend": "node \"C:/Users/Ender/.gemini/config/skills/gemini-frontend-design/scripts/check-frontend.mjs\" --path apps/web/src",
-    "verify": "npm run compile && npm run test:contracts && npm run test:verifier && npm run build:web && npm run check:frontend"
+    "verify": "npm run compile && npm run test:contracts && npm run test:verifier && npm --workspace apps/web run typecheck && npm run build:web"
   },
   "devDependencies": {
     "@ethereumjs/common": "^10.2.0",

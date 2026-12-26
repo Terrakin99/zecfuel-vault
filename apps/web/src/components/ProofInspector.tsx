@@ -62,6 +62,14 @@ export function ProofInspector() {
       if (!receipt.to) {
         throw new Error('Transaction has no target contract.');
       }
+      if (
+        LIVE_PROOF_RECORD.vaultAddress &&
+        receipt.to.toLowerCase() !== LIVE_PROOF_RECORD.vaultAddress.toLowerCase()
+      ) {
+        throw new Error(
+          `Target contract ${receipt.to} does not match canonical ZecFuelCreditVault ${LIVE_PROOF_RECORD.vaultAddress}.`
+        );
+      }
 
       const code = await provider.getCode(receipt.to);
       if (!code || code === '0x') {
@@ -370,9 +378,12 @@ export function ProofInspector() {
 
       <div className="divider" />
       <div>
-        <span className="field-label">Judge CLI command</span>
+        <span className="field-label">Judge CLI command (pinned canonical vault)</span>
         <div className="notice mono">
-          node scripts/verify-receipt.mjs &lt;zcashTxid&gt; &lt;bscTxHash&gt;
+          node scripts/verify-receipt.mjs{' '}
+          {result?.zcashTxid || LIVE_PROOF_RECORD.zcashTxid}{' '}
+          {result?.txHash || LIVE_PROOF_RECORD.bscGasTxHash}{' '}
+          --vault {LIVE_PROOF_RECORD.vaultAddress}
         </div>
       </div>
     </div>

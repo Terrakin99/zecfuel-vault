@@ -420,3 +420,79 @@ test('Mode 1 Credit Vault Lifecycle: mints zUSD at 60% LTV and repays with colla
   );
   assert.ok(repayRes.execResult.logs.length >= 2); // Transfer(burn) + CollateralReleaseRequested
 });
+
+test('Security FAIL: cross-mode zcashTxid replay and expired attestation both revert', async () => {
+  const h = await createVaultHarness();
+  const recipient = ethers.Wallet.createRandom();
+  const sharedZcashTxid = '0x' + '7e'.repeat(32);
+
+  // Expired deadline must revert with AttestationExpired
+  const expiredAtt = {
+    zcashTxid: '0x' + '7d'.repeat(32),
+    recipient: recipient.address,
+    amountZat: 1_000_000n,
+    mode: 0,
+    memoHash: '0x' + 'bb'.repeat(32),
+    nonce: 1n,
+    deadline: h.now() - 10n,
+  };
+  const expiredSigs = await signSettlementQuorum({
+    chainId: h.chainId,
+    verifyingContract: h.vaultAddress,
+    attestation: expiredAtt,
+    watchtowerWallets: [h.wt1, h.wt2],
+  });
+  await assert.rejects(
+    () =>
+      h.runRawTx(h.ownerWallet, {
+        to: h.vaultAddress,
+        data: h.vaultIface.encodeFunctionData('settleWithQuorum', [expiredAtt, expiredSigs]),
+      }),
+    /AttestationExpired/
+  );
+
+  // Settle once in Mode 0, then attempt cross-mode replay of same zcashTxid in Mode 1
+  const mode0Att = {
+    zcashTxid: sharedZcashTxid,
+    recipient: recipient.address,
+    amountZat: 1_000_000n,
+    mode: 0,
+    memoHash: '0x' + 'cc'.repeat(32),
+    nonce: 1n,
+    deadline: h.now() + 3600n,
+  };
+  const mode0Sigs = await signSettlementQuorum({
+    chainId: h.chainId,
+    verifyingContract: h.vaultAddress,
+    attestation: mode0Att,
+    watchtowerWallets: [h.wt1, h.wt2],
+  });
+  await h.runRawTx(h.ownerWallet, {
+    to: h.vaultAddress,
+    data: h.vaultIface.encodeFunctionData('settleWithQuorum', [mode0Att, mode0Sigs]),
+  });
+
+  const crossModeAtt = {
+    zcashTxid: sharedZcashTxid,
+    recipient: recipient.address,
+    amountZat: 1_000_000n,
+    mode: 1,
+    memoHash: '0x' + 'dd'.repeat(32),
+    nonce: 2n,
+    deadline: h.now() + 3600n,
+  };
+  const crossModeSigs = await signSettlementQuorum({
+    chainId: h.chainId,
+    verifyingContract: h.vaultAddress,
+    attestation: crossModeAtt,
+    watchtowerWallets: [h.wt1, h.wt2],
+  });
+  await assert.rejects(
+    () =>
+      h.runRawTx(h.ownerWallet, {
+        to: h.vaultAddress,
+        data: h.vaultIface.encodeFunctionData('settleWithQuorum', [crossModeAtt, crossModeSigs]),
+      }),
+    /NullifierAlreadySettled/
+  );
+});

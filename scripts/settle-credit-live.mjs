@@ -56,7 +56,7 @@ async function main() {
   const attestation = {
     zcashTxid,
     recipient: deployer.address,
-    amountZat: 2_000_000n, // 0.02 TAZ -> 0.6 zUSD minted at 60% LTV
+    amountZat: 2_000_000n, // 0.02 TAZ at $42/ZEC -> 0.504 zUSD minted at 60% LTV
     mode: 1,
     memoHash,
     nonce: 2n,

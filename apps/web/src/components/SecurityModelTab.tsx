@@ -39,19 +39,23 @@ export function SecurityModelTab() {
               over domain-separated typed data.
             </td>
             <td>
-              Prevents single-relayer compromise. Upgrade path replaces quorum with a Halo2 or
-              Ironwood ZK light-client proof verified on BNB Chain.
+              Testnet MVP note: CLI settlement scripts load the 2-of-3 testnet keys from one
+              operator environment with a CLI-supplied Zcash txid (no standalone lightwalletd daemon
+              yet; Noir Wallet derived key binding runs in-browser). Mainnet separates operators and
+              upgrades to a Halo2 or Ironwood ZK light-client proof verified on BNB Chain.
             </td>
           </tr>
           <tr>
-            <td>Replay &amp; Rate Caps</td>
+            <td>Replay, Rate Caps &amp; Admin Scope</td>
             <td>
-              settledNullifiers[bytes32] blocks duplicate claims; epochGasCap and epochMintCap
-              limit hourly outflow.
+              settledNullifiers[bytes32] and settledZcashTxids[bytes32] permanently block duplicate
+              or cross-mode claims; epochGasCap and epochMintCap cap hourly outflow.
             </td>
             <td>
-              Owner can pause or rotate watchtowers in emergencies; production deployment moves
-              admin controls to a timelocked multisig.
+              Testnet single-EOA owner controls setPaused, updateWatchtowers, withdrawExcessGas, and
+              manual setZecPriceUsd8. LIQUIDATION_THRESHOLD_BPS (75% LTV) is view-only in
+              getPosition() on testnet; mainnet adds an oracle feed, timelocked multisig, and
+              on-chain liquidation/auction settlement.
             </td>
           </tr>
         </tbody>
